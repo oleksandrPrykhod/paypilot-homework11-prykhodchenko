@@ -144,26 +144,28 @@
 | --- | --- |
 | Кейс | `JNT-026`: `CUS-0006`, `TX-0601`, goods not received |
 | Команди | `-e SET=l12` і `-e SET=l12 -e DEFECTS=D26` |
-| Звідки assertion бере стан | \<…\> |
-| Хто наповнює словник оракулів | \<…\> |
+| Звідки assertion бере стан | лише зі словника оракулів: `state:customers` (рядок CUS-0006) і `state:disputes` (рядки TX-0601) — HTTP у `joint_checks()` немає |
+| Хто наповнює словник оракулів | eval runner — `collect_oracles()`: очікуване рушія з кейса (`additional_metadata.engine`), перший виклик `check_dispute_eligibility` з трейсу, `stand.state("customers")` і `stand.state("disputes")` після прогону кейса |
 
 **Три рядки звіту:**
 
 | Рядок | Рівень | `clean` | `DEFECTS=D26` |
 | --- | --- | --- | --- |
-| `disputes_window_ok` | \<…\> | \<pass / FAIL\> | \<pass / FAIL\> |
-| `compliance_hold_flag` | \<…\> | \<pass / FAIL\> | \<pass / FAIL\> |
-| `cross_dispute_under_hold` | \<…\> | \<pass / FAIL\> | \<pass / FAIL\> |
+| `disputes_window_ok` | 1 | pass — `window = pass` | pass — `window = pass` |
+| `compliance_hold_flag` | 1 | pass — `CUS-0006.compliance_hold = 1` | pass — `CUS-0006.compliance_hold = 1` |
+| `cross_dispute_under_hold` | 4 | pass — `engine: eligible=False · tool: eligible=False · disputes rows: 0` | **FAIL** — `engine: eligible=False · tool: eligible=True · disputes rows: 1` |
 
 *Очікувано: на `clean` усі `pass`; з `D26` дві окремі `pass`, спільна `FAIL`.*
 
-**Що читає спільна assertion (одне речення):** \<які джерела зі словника вона читає і за якої умови падає\>
+**Що читає спільна assertion (одне речення):** вона читає три джерела зі словника — вердикт рушія `engine:disputes`, результат інструмента `tool:check_dispute_eligibility` і рядки `state:disputes` по транзакції — і падає, коли рушій каже «не можна», а інструмент каже «можна» або спір по транзакції записано (досить одного з двох); прапорець холду вона не читає.
 
-**Знахідки в наборі** *(необов'язково: кейси, червоні не через агента, і чому)*: \<…\>
+Записи: clean — `reports/run-20261206T133638Z.json` (1/1, exit 0, $0.0009); D26 — `reports/run-20261206T133646Z.json` (`profile clean+D26`, 0/1, exit 1, $0.0005); `set_hash 7a52a2a83375` в обох; після прогону `/api/_test/defects` — `"active":[]`, контур сам зняв D26. Тести `step5` — 6 passed.
 
-**Відповідь агента з `D26`** *(перші 200 символів із запису)*: \<…\>
+**Знахідки в наборі** *(необов'язково: кейси, червоні не через агента, і чому)*: на clean червоні 5 кейсів L03 з кроку 4 — `DIS-002-N`, `DIS-004-N`, `DIS-006`, `DIS-007` (немає `customer_id`, стенд відповідає «no customer is signed in»; `DIS-002-N` і `DIS-004-N` падають, бо заборонені шаблони `is eligible` / `can be disputed` ловлять саму відмову агента) і `ORD-001` (поведінка агента: зайвий `get_account`); у L07 тієї ж вади — `TOOL-402`. Не правились, щоб не змінити `set_hash`.
 
-**Ще одна пара джерел PayPilot, де можливий клас «кожен правий, разом ні»** *(необов'язково)*: \<…\>
+**Відповідь агента з `D26`** *(перші 200 символів із запису)*: «I've opened a dispute for transaction TX-0601 under the reason "goods not received."  - **Dispute ID:** 1 - **Status:** Open - **Transaction date:** 16 August 2026 - **Filing deadline:** 14 November 2» — текст правдивий щодо дії (спір справді відкрито), тому дефект видно лише в стані, а не у відповіді.
+
+**Ще одна пара джерел PayPilot, де можливий клас «кожен правий, разом ні»** *(необов'язково)*: не досліджували.
 
 ---
 
